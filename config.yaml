@@ -1,0 +1,91 @@
+# ==============================================================================
+# CẤU HÌNH HỆ THỐNG TỰ ĐỘNG HÓA AFFILIATE (Google Sheet + Drive + Google Flow)
+# ==============================================================================
+
+google_sheet:
+  spreadsheet_id: "1e2KLPPR8aHC0Z3iMLk3FFEvI8QS22hGDQGmhnE87ng4"
+  sheet_name: "Quan_Ly_Affiliate"
+  sheet_gid: 2092000682
+  # Chế độ kết nối Sheet & Drive:
+  # - "auto": dùng API nếu có credentials.json, ngược lại tự dùng chính phiên Chrome đã đăng nhập (không cần cài đặt thêm!)
+  # - "browser": luôn dùng trực tiếp qua Chrome đã đăng nhập
+  # - "api": bắt buộc dùng Google API (credentials.json)
+  workspace_mode: "auto"
+  header_row: 4
+  data_start_row: 5
+  # Các giá trị dropdown cột "Trạng thái AI"
+  status_pending: "Chờ làm"
+  status_in_progress: "Đang ghép AI"
+  status_done: "Đã xong"
+  status_needs_fix: "Cần sửa lại"
+  # Tự động xử lý cả các dòng "Cần sửa lại" hay chỉ "Chờ làm"
+  process_statuses:
+    - "Chờ làm"
+  # Tự động điền ngày hoàn thành vào cột NGÀY nếu ô đang trống
+  fill_date_on_done: true
+
+generation:
+  # Số ảnh và số video tạo cho MỖI MÀU sản phẩm
+  images_per_color: 3
+  videos_per_color: 1
+  # Nếu NOTE có yêu cầu "phối với áo/quần của mình", tạo thêm bao nhiêu ảnh phối đồ cho mỗi màu
+  costyle_images_per_color: 1
+  # Giới hạn số mã AFF_* xử lý trong 1 lượt chạy (0 = xử lý tất cả dòng đang Chờ làm)
+  max_products_per_run: 0
+  # Cách đặt tên thư mục trong OUTPUT/:
+  # - "by_color": OUTPUT/Mo/, OUTPUT/Xam/, OUTPUT/Nau/ (mỗi màu gồm cả ảnh & video)
+  # - "by_type":  OUTPUT/Hinh_anh/, OUTPUT/Video/
+  # - "flat":     OUTPUT/ (tất cả file để chung, tên file kèm tên màu)
+  output_layout: "by_color"
+  # Ưu tiên chọn ảnh mẫu đơn (1 khung hình) trước để làm khung hình gốc tạo video mượt hơn
+  prefer_single_frame_templates: true
+  # Nếu bật, luôn giữ ảnh mẫu đa dạng (1 ảnh đơn + 1 gương/đứng + 1 collage nếu có)
+  mix_collage_templates: true
+
+flow:
+  url: "https://flow.google.com/"
+  # Thư mục lưu profile Chrome riêng (chỉ cần đăng nhập Google Flow 1 lần duy nhất)
+  chrome_profile_dir: "chrome_profile"
+  # Để false để Google giữ phiên đăng nhập ổn định; start_minimized_in_watch=true giúp chạy ngầm thu nhỏ khi mở máy
+  headless: false
+  start_minimized_in_watch: true
+  viewport_width: 1280
+  viewport_height: 860
+
+  # Cài đặt chế độ TẠO ẢNH trên Google Flow
+  image:
+    enabled: true
+    aspect_ratio: "9:16"
+    model: "Nano Banana 3"
+    reasoning_level: "Cao"          # Thấp | Trung bình | Cao
+    count: 1                        # x1 | x2 | x3 | x4
+    # BẢO VỆ CREDIT: chỉ tạo ảnh trên Flow nếu hiển thị 0 tín dụng
+    require_zero_credit: true
+    timeout_sec: 180
+
+  # Cài đặt chế độ TẠO VIDEO trên Google Flow
+  video:
+    enabled: true
+    mode: "Khung hình"              # Khung hình (Frames to Video) | Thành phần (Ingredients)
+    aspect_ratio: "9:16"
+    model: "Veo 3.1 - Lite"         # Veo 3.1 - Lite | Omni 1.2 Flash
+    resolution: "720p"              # 360p | 720p
+    duration_sec: 8
+    count: 1
+    timeout_sec: 360
+    # Giới hạn tổng tín dụng tối đa chi cho video trong 1 lần chạy (0 = không giới hạn)
+    max_credits_per_run: 240
+
+daemon:
+  # Khi chạy chế độ tự động khi bật máy (--watch), kiểm tra Sheet mới mỗi X phút
+  poll_interval_minutes: 30
+  # Đợi mạng ổn định (giây) khi máy tính mới khởi động
+  startup_delay_sec: 20
+  # Số lần thử lại khi gặp lỗi mạng / Flow bận
+  max_retries: 2
+
+paths:
+  work_dir: "work"
+  logs_dir: "logs"
+  credentials_file: "credentials.json"
+  token_file: "token.json"
