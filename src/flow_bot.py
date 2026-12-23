@@ -462,15 +462,26 @@ class GoogleFlowBot:
         overlay = self.page.locator(".cdk-overlay-pane").filter(has=upload_btn).first
         self.page.wait_for_timeout(300)
 
-        # Match prefix of filename (long filenames get truncated with '...' in the list)
-        match_key = file_path.name[:16]
+        # Match short prefix of filename (long filenames get truncated with '...' in Flow's list)
+        match_key = file_path.stem[:12]
 
         def find_ready_item():
-            return overlay.locator("button").filter(has_text=match_key).filter(
+            return overlay.locator("button, [role='option'], [role='listitem']").filter(has_text=match_key).filter(
                 has_not_text=re.compile(r"Đang tải lên|Uploading", re.IGNORECASE)
             )
 
+        attach_btn_selector = (
+            'button:has-text("Thêm vào câu lệnh"), '
+            'button:has-text("Add to prompt"), '
+            'button:has-text("Thêm vào khung hình"), '
+            'button:has-text("Add to frame"), '
+            'button:has-text("Đặt làm khung hình"), '
+            'button:has-text("Set as"), '
+            'button:has-text("Chọn")'
+        )
+
         ready_items = find_ready_item()
+        uploaded_fresh = False
         if ready_items.count() == 0:
             # Upload file into this Flow project
             try:
@@ -489,44 +500,43 @@ class GoogleFlowBot:
                     raise RuntimeError("Không tìm thấy input[type='file'] sau khi bấm nút tải lên trong Google Flow.")
                 file_inputs.last.set_input_files(str(file_path))
 
+            uploaded_fresh = True
             logger.info("Đã tải file lên thư viện Flow: %s — đang chờ xử lý...", file_path.name)
 
-            # Wait until file appears as a completed (non-uploading) item in the list
+            # Wait until uploading indicator clears AND either the ready row or the confirm button is ready
             deadline = time.time() + 60
             while time.time() < deadline:
                 if not upload_btn.is_visible():
-                    # Dialog closed automatically after attaching (e.g. direct frame attach)
+                    # Dialog closed automatically after attaching
                     return
-                ready_items = find_ready_item()
-                uploading = overlay.locator("button").filter(
+                uploading = overlay.locator("button, [role='progressbar'], mat-spinner").filter(
                     has_text=re.compile(r"Đang tải lên|Uploading", re.IGNORECASE)
                 )
-                if ready_items.count() > 0 and uploading.count() == 0:
+                ready_items = find_ready_item()
+                attach_now = overlay.locator(attach_btn_selector).first
+                preview_ready = overlay.locator('img[alt*="Bản xem trước"], img[alt*="Preview"]').count() > 0
+                if uploading.count() == 0 and (
+                    ready_items.count() > 0
+                    or (preview_ready and attach_now.count() > 0 and attach_now.is_visible())
+                ):
                     break
-                self.page.wait_for_timeout(600)
+                self.page.wait_for_timeout(500)
             else:
                 self._save_debug_screenshot(f"upload_timeout_{file_path.stem}")
                 raise TimeoutError(f"Quá thời gian chờ Flow tải xong file {file_path.name}")
         else:
             logger.info("Tái sử dụng ảnh đã có trong thư viện Flow: %s", file_path.name)
 
-        # Click the list row to select it in the preview pane
+        # Click the list row to select it in the preview pane (if not already auto-selected on fresh upload)
         ready_items = find_ready_item()
         if ready_items.count() > 0 and upload_btn.is_visible():
-            ready_items.first.click(timeout=5000)
-            self.page.wait_for_timeout(600)
+            if not uploaded_fresh or overlay.locator(attach_btn_selector).count() == 0:
+                ready_items.first.click(timeout=5000)
+                self.page.wait_for_timeout(500)
 
         # Click the white confirm button ('Thêm vào câu lệnh' / 'Add to prompt' / frame confirm)
         if upload_btn.is_visible():
-            attach_btn = overlay.locator(
-                'button:has-text("Thêm vào câu lệnh"), '
-                'button:has-text("Add to prompt"), '
-                'button:has-text("Thêm vào khung hình"), '
-                'button:has-text("Add to frame"), '
-                'button:has-text("Đặt làm khung hình"), '
-                'button:has-text("Set as"), '
-                'button:has-text("Chọn")'
-            ).first
+            attach_btn = overlay.locator(attach_btn_selector).first
             try:
                 attach_btn.wait_for(state="visible", timeout=5000)
                 attach_btn.click(timeout=5000)
